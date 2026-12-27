@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="description" content="Gestor personal de stock y valoración de zapatillas por talla.">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Sneaker Stock</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#191b20;--panel2:#22252c;--line:#30343d;--muted:#a3a8b3;--text:#f6f7f9;--accent:#d9ff55;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:24px 18px 14px;max-width:980px;margin:auto}h1{font-size:27px;margin:0;font-weight:850;letter-spacing:-.8px}header p{color:var(--muted);margin:5px 0 0}
+main{max-width:980px;margin:auto;padding:0 16px 40px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 18px}.stat,.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px}.stat{padding:13px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:21px;display:block;margin-top:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:750;background:var(--accent);color:#171a0d;cursor:pointer}.btn.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}.btn.danger{background:#472326;color:#ffd9d9}
+.searchrow{display:flex;gap:8px;margin:12px 0}.searchrow input{flex:1}
+input,select,textarea{width:100%;background:#111318;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;min-width:0}label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:12px}.card{padding:14px}.cardtop{display:flex;justify-content:space-between;gap:10px}.brand{font-size:11px;color:var(--accent);font-weight:800;text-transform:uppercase;letter-spacing:.7px}.model{font-weight:800;font-size:17px;margin:3px 0}.meta{color:var(--muted);font-size:12px}.pill{font-size:11px;background:var(--panel2);border:1px solid var(--line);padding:4px 8px;border-radius:30px;white-space:nowrap;height:max-content}.sizebox{margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}.sizetop{display:flex;justify-content:space-between;align-items:center}.sizetop b{font-size:14px}.prices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.price{background:var(--panel2);border-radius:9px;padding:7px}.price small{display:block;color:var(--muted);font-size:10px}.price b{font-size:13px}.profit{font-size:12px;margin-top:8px;color:var(--accent)}.empty{text-align:center;padding:35px 18px;color:var(--muted);border:1px dashed var(--line);border-radius:16px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;width:min(560px,calc(100% - 24px));padding:20px;max-height:90vh;overflow:auto}dialog::backdrop{background:#000b}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.formgrid .wide{grid-column:1/-1}.hint{color:var(--muted);font-size:11px;margin-top:4px}.modalactions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}.foot{color:var(--muted);font-size:11px;margin-top:20px}
+@media(max-width:480px){.stats{gap:7px}.stat{padding:10px}.stat strong{font-size:17px}.stat small{font-size:10px}.formgrid{grid-template-columns:1fr}.formgrid .wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<header><h1>👟 SNEAKER STOCK</h1><p>Tu inventario, tus tallas y el valor de mercado.</p></header>
+<main>
+<section class="stats">
+ <div class="stat"><small>MODELOS</small><strong id="models">0</strong></div>
+ <div class="stat"><small>PARES EN STOCK</small><strong id="pairs">0</strong></div>
+ <div class="stat"><small>VALOR ESTIMADO</small><strong id="worth">0 €</strong></div>
+</section>
+<div class="actions">
+ <button class="btn" id="addBtn">＋ Añadir zapatillas</button>
+ <button class="btn secondary" id="exportBtn">Exportar copia</button>
+ <button class="btn secondary" id="importBtn">Importar copia</button>
+ <input id="fileInput" type="file" accept="application/json" hidden>
+</div>
+<div class="searchrow">
+ <input id="search" placeholder="Buscar marca, modelo o talla…">
+ <select id="sort" aria-label="Ordenar"><option value="recent">Recientes</option><option value="value">Mayor valor</option><option value="pairs">Más unidades</option><option value="name">Nombre A-Z</option></select>
+</div>
+<div id="list" class="grid"></div>
+<p class="foot">Los precios de mercado se introducen manualmente en esta primera versión. Las consultas automáticas de StockX, Hypeboost y GOAT requieren acceso a sus fuentes/API; no se muestran cotizaciones inventadas.</p>
+</main>
+<dialog id="dlg">
+ <form id="shoeForm">
+  <h2 id="dlgTitle" style="margin:0 0 8px">Añadir zapatillas</h2>
+  <input type="hidden" id="shoeId">
+  <div class="formgrid">
+   <div><label>Marca</label><input id="brand" required placeholder="Nike"></div>
+   <div><label>Modelo</label><input id="modelName" required placeholder="Air Jordan 4 Retro"></div>
+   <div><label>Colorway</label><input id="colorway" placeholder="Military Black"></div>
+   <div><label>Estado</label><select id="condition"><option>Nuevas</option><option>Usadas</option><option>Deadstock</option></select></div>
+   <div class="wide"><label>Notas (opcional)</label><input id="notes" placeholder="Caja original, ubicación…"></div>
+   <div class="wide"><label>Tallas y unidades</label><div class="hint">Añade una línea por talla. Puedes editar después.</div><div id="sizes"></div><button type="button" class="btn secondary" id="addSize" style="margin-top:8px">＋ Añadir talla</button></div>
+  </div>
+  <div class="modalactions"><button type="button" class="btn secondary" id="cancel">Cancelar</button><button class="btn">Guardar</button></div>
+ </form>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+let shoes=JSON.parse(localStorage.getItem('sneakerStockV1')||'[]');
+const euro=n=>Number(n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const save=()=>{localStorage.setItem('sneakerStockV1',JSON.stringify(shoes));render()};
+function sizeRow(s={size:'',qty:1,cost:'',stockx:'',hypeboost:'',goat:''}){
+ const wrap=document.createElement('div');wrap.className='panel';wrap.style.cssText='padding:10px;margin-top:8px';
+ wrap.innerHTML=`<div class="formgrid">
+ <div><label>Talla EU</label><input data-k="size" type="number" step=".5" min="15" value="${s.size}"></div>
+ <div><label>Unidades</label><input data-k="qty" type="number" min="0" step="1" value="${s.qty}"></div>
+ <div><label>Coste por par (€)</label><input data-k="cost" type="number" min="0" step=".01" value="${s.cost}"></div>
+ <div><label>StockX (€)</label><input data-k="stockx" type="number" min="0" step=".01" value="${s.stockx}"></div>
+ <div><label>Hypeboost (€)</label><input data-k="hypeboost" type="number" min="0" step=".01" value="${s.hypeboost}"></div>
+ <div><label>GOAT (€)</label><input data-k="goat" type="number" min="0" step=".01" value="${s.goat}"></div>
+ </div><button type="button" class="btn danger" style="margin-top:8px;padding:7px 10px">Eliminar talla</button>`;
+ wrap.querySelector('button').onclick=()=>wrap.remove();$('sizes').append(wrap);
+}
+function openForm(shoe){
+ $('shoeForm').reset();$('sizes').innerHTML='';$('shoeId').value=shoe?.id||'';
+ $('dlgTitle').textContent=shoe?'Editar zapatillas':'Añadir zapatillas';
+ if(shoe){$('brand').value=shoe.brand;$('modelName').value=shoe.model;$('colorway').value=shoe.colorway||'';$('condition').value=shoe.condition;$('notes').value=shoe.notes||'';shoe.sizes.forEach(sizeRow)}
+ else sizeRow();
+ $('dlg').showModal();
+}
+$('addBtn').onclick=()=>openForm();$('cancel').onclick=()=>$('dlg').close();$('addSize').onclick=()=>sizeRow();
+$('shoeForm').onsubmit=e=>{
+ e.preventDefault();const sizes=[...$('sizes').children].map(el=>Object.fromEntries([...el.querySelectorAll('[data-k]')].map(i=>[i.dataset.k,i.value]))).filter(s=>s.size!=='').map(s=>Object.fromEntries(Object.entries(s).map(([k,v])=>[k,k==='size'?Number(v):k==='qty'?Math.max(0,Number(v)||0):(v===''?0:Number(v))])));
+ if(!sizes.length){alert('Añade al menos una talla.');return}
+ const obj={id:$('shoeId').value||crypto.randomUUID(),brand:$('brand').value.trim(),model:$('modelName').value.trim(),colorway:$('colorway').value.trim(),condition:$('condition').value,notes:$('notes').value.trim(),sizes,updated:Date.now()};
+ const i=shoes.findIndex(x=>x.id===obj.id);if(i>=0)shoes[i]=obj;else shoes.unshift(obj);$('dlg').close();save();
+};
+function market(s){return [s.stockx,s.hypeboost,s.goat].filter(x=>x>0).sort((a,b)=>a-b)[1]||[s.stockx,s.hypeboost,s.goat].filter(x=>x>0)[0]||0}
+function render(){
+ const q=$('search').value.toLowerCase(),sort=$('sort').value;
+ let arr=shoes.filter(x=>(x.brand+' '+x.model+' '+x.colorway+' '+x.sizes.map(s=>s.size).join(' ')).toLowerCase().includes(q));
+ arr.sort((a,b)=>sort==='name'?(a.brand+a.model).localeCompare(b.brand+b.model):sort==='pairs'?b.sizes.reduce((n,s)=>n+s.qty,0)-a.sizes.reduce((n,s)=>n+s.qty,0):sort==='value'?b.sizes.reduce((n,s)=>n+s.qty*market(s),0)-a.sizes.reduce((n,s)=>n+s.qty*market(s),0):b.updated-a.updated);
+ $('models').textContent=shoes.length;$('pairs').textContent=shoes.reduce((n,x)=>n+x.sizes.reduce((m,s)=>m+s.qty,0),0);
+ $('worth').textContent=euro(shoes.reduce((n,x)=>n+x.sizes.reduce((m,s)=>m+s.qty*market(s),0),0));
+ $('list').innerHTML=arr.length?'':'<div class="empty">Todavía no hay zapatillas. Pulsa <b>Añadir zapatillas</b> para crear tu inventario.</div>';
+ arr.forEach(x=>{
+ const qty=x.sizes.reduce((n,s)=>n+s.qty,0),val=x.sizes.reduce((n,s)=>n+s.qty*market(s),0);
+ const card=document.createElement('article');card.className='card';
+ card.innerHTML=`<div class="cardtop"><div><div class="brand">${esc(x.brand)}</div><div class="model">${esc(x.model)}</div><div class="meta">${esc(x.colorway||'')} · ${esc(x.condition)}</div></div><span class="pill">${qty} pares</span></div>
+ <div id="sz"></div><div class="actions" style="margin:12px 0 0"><button class="btn secondary edit" style="padding:8px 11px">Editar</button><button class="btn danger del" style="padding:8px 11px">Eliminar</button></div>`;
+ x.sizes.sort((a,b)=>a.size-b.size).forEach(s=>{
+ const el=document.createElement('div');el.className='sizebox';
+ const avg=market(s),profit=avg-s.cost;
+ el.innerHTML=`<div class="sizetop"><b>Talla EU ${s.size}</b><span class="pill">${s.qty} ud.</span></div>
+ <div class="prices"><div class="price"><small>STOCKX</small><b>${s.stockx?euro(s.stockx):'—'}</b></div><div class="price"><small>HYPEBOOST</small><b>${s.hypeboost?euro(s.hypeboost):'—'}</b></div><div class="price"><small>GOAT</small><b>${s.goat?euro(s.goat):'—'}</b></div></div>
+ <div class="profit">Coste ${euro(s.cost)} · Diferencia estimada ${s.cost&&avg?euro(profit):'—'} por par</div>`;
+ card.querySelector('#sz').append(el);
+ });
+ card.querySelector('.edit').onclick=()=>openForm(x);card.querySelector('.del').onclick=()=>{if(confirm('¿Eliminar '+x.brand+' '+x.model+'?')){shoes=shoes.filter(y=>y.id!==x.id);save()}};
+ $('list').append(card);
+ });
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('search').oninput=render;$('sort').onchange=render;
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(shoes,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='sneaker-stock-backup.json';a.click();URL.revokeObjectURL(a.href)};
+$('importBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data))throw Error();if(confirm('¿Sustituir el inventario actual por la copia?')){shoes=data;save()}}catch{alert('No se pudo leer la copia.')}e.target.value=''};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
